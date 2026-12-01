@@ -1,4 +1,4 @@
-ARG BASE_IMAGE="saltydk/alpine-s6overlay:sha-26f2bf4efce0eeccc638ddd58e5e9af89d8130ef@sha256:38dd89d00a8f283802db06abfc440f03c2b8f2623fe9998f704150f17450e742"
+ARG BASE_IMAGE="saltydk/alpine-s6overlay:sha-9b42878da7ba0d9240bcd9be6455c7e411c4d024@sha256:55745a48051d6fe6f6cfe8be3c05f0466ffbe946f62d852724553542d01cf78f"
 
 FROM ${BASE_IMAGE}
 
