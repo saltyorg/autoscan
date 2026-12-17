@@ -94,8 +94,9 @@ jobs:
           reports-directory: security-reports
           expected-targets: snapshot/expected-targets.json
           scope: published-images
-          # Release tags publish the same tags the default branch reports on.
-          dry-run: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) && !startsWith(github.ref, 'refs/tags/v') }}
+          # container-report only writes issues from the default branch; release
+          # scans stay dry runs and the next default-branch scan reconciles issues.
+          dry-run: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
       - name: Retain aggregate reporting outcomes
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
