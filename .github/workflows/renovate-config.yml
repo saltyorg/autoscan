@@ -1,0 +1,30 @@
+name: Renovate config
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - renovate.json
+      - .github/workflows/renovate-config.yml
+  pull_request:
+    branches: [master]
+    paths:
+      - renovate.json
+      - .github/workflows/renovate-config.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RENOVATE_VERSION: 45.30.1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Validate renovate.json strictly
+        run: npx --yes --package "renovate@$RENOVATE_VERSION" -- renovate-config-validator --strict renovate.json

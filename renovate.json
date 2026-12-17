@@ -7,6 +7,11 @@
     ":semanticCommits",
     ":ignoreUnstable"
   ],
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "description": "Security fixes skip the release age wait; CI still gates the merge",
+    "minimumReleaseAge": "0 days"
+  },
   "packageRules": [
     {
       "description": "Tidy Go module files and rewrite import paths on major updates to satisfy CI",
@@ -30,11 +35,12 @@
       "enabled": false
     },
     {
-      "description": "Automerge digest and patch updates once every PR check passes",
+      "description": "Automerge non-major updates once every PR check passes: CI builds, tests, vets, checks Go vulnerabilities and runs the image tests on each one",
       "matchUpdateTypes": [
         "digest",
         "pinDigest",
-        "patch"
+        "patch",
+        "minor"
       ],
       "automerge": true,
       "automergeType": "pr",
@@ -50,11 +56,55 @@
       "minimumReleaseAge": "0 days"
     },
     {
-      "description": "cdnjs publishes no release timestamps, so skip the release age wait instead of blocking or warning on every run",
+      "description": "Bump the go directive in go.mod; CI installs exactly the Go release it names",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchDepTypes": [
+        "golang"
+      ],
+      "matchDepNames": [
+        "go"
+      ],
+      "rangeStrategy": "bump"
+    },
+    {
+      "description": "Go patch releases carry the standard library security fixes govulncheck enforces in CI, so they skip the release age wait",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchDepTypes": [
+        "golang"
+      ],
+      "matchDepNames": [
+        "go"
+      ],
+      "matchUpdateTypes": [
+        "patch"
+      ],
+      "minimumReleaseAge": "0 days"
+    },
+    {
+      "description": "cdnjs publishes no release timestamps, so skip the release age wait; the manual trigger page has no CI coverage, so review these by hand",
       "matchDatasources": [
         "cdnjs"
       ],
-      "minimumReleaseAge": "0 days"
+      "minimumReleaseAge": "0 days",
+      "automerge": false
+    },
+    {
+      "description": "Batch CI-only tooling weekly: each merge to master rebuilds, publishes and scans every image",
+      "matchPackageNames": [
+        "goreleaser/goreleaser",
+        "go-task/task",
+        "golang.org/x/vuln",
+        "rhysd/actionlint",
+        "renovate"
+      ],
+      "groupName": "CI tooling",
+      "schedule": [
+        "* 0-5 * * 1"
+      ]
     },
     {
       "description": "Use published tags for shared container security actions; PR checks skip the published-image report, so review these manually",
@@ -81,6 +131,31 @@
       ],
       "depNameTemplate": "golang.org/x/vuln",
       "datasourceTemplate": "go"
+    },
+    {
+      "customType": "regex",
+      "description": "Track the Task release installed by arduino/setup-task",
+      "managerFilePatterns": [
+        "/^\\.github/actions/prepare-go/action\\.yml$/"
+      ],
+      "matchStrings": [
+        "uses: arduino/setup-task@\\S+\\s+with:\\s+version: (?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "go-task/task",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Track the Renovate release that validates this config in CI",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/renovate-config\\.yml$/"
+      ],
+      "matchStrings": [
+        "RENOVATE_VERSION: (?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "renovate",
+      "datasourceTemplate": "npm"
     }
   ]
 }
