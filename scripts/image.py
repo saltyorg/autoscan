@@ -22,6 +22,8 @@ from pathlib import Path
 BASE_REPOSITORY = "saltydk/alpine-s6overlay"
 NONROOT_BASE = "gcr.io/distroless/static-debian13:nonroot"
 IMAGE_REPOSITORY = "saltydk/autoscan"
+# Releases live in the GitHub repository; Actions sets GITHUB_REPOSITORY.
+SOURCE_REPOSITORY = "saltyorg/autoscan"
 RECIPES = ("master", "release")
 VARIANTS = ("standard", "nonroot")
 PLATFORMS = ("linux/amd64", "linux/arm64", "linux/arm/v7")
@@ -528,7 +530,7 @@ def resolve_release(tag: str = "") -> tuple[str, str]:
     command.extend(
         [
             "--repo",
-            os.environ.get("GITHUB_REPOSITORY", IMAGE_REPOSITORY),
+            os.environ.get("GITHUB_REPOSITORY", SOURCE_REPOSITORY),
             "--json",
             "tagName,isDraft,isPrerelease",
         ]
@@ -579,7 +581,7 @@ def download_release(root: Path, tag: str) -> None:
             "download",
             tag,
             "--repo",
-            os.environ.get("GITHUB_REPOSITORY", IMAGE_REPOSITORY),
+            os.environ.get("GITHUB_REPOSITORY", SOURCE_REPOSITORY),
             "--dir",
             directory,
             "--pattern",
@@ -664,7 +666,7 @@ def refresh_status(root: Path, inspector: Inspector = inspect_image) -> dict[str
     tag, binary_sha = resolve_release()
     result = {"source-sha": source_sha, "release-tag": tag, "release-sha": binary_sha}
     for recipe, image_tag in (("master", "master"), ("release", "latest")):
-        pending = False
+        stale = []
         for variant in VARIANTS:
             labels = {
                 "org.opencontainers.image.base.name": base_pin(root, recipe, variant),
@@ -683,8 +685,11 @@ def refresh_status(root: Path, inspector: Inspector = inspect_image) -> dict[str
             except ImageError:
                 current = False
             result[f"{recipe}-{variant}-rebuild"] = str(not current).lower()
-            pending = pending or not current
-        result[f"{recipe}-rebuild"] = str(pending).lower()
+            if not current:
+                stale.append(variant)
+        result[f"{recipe}-rebuild"] = str(bool(stale)).lower()
+        # Workflow matrices rebuild only the variants whose published image is stale.
+        result[f"{recipe}-variants"] = json.dumps(stale, separators=(",", ":"))
     return result
 
 

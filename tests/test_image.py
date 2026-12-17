@@ -667,6 +667,10 @@ class RefreshTests(unittest.TestCase):
                     (status["master-rebuild"], status["release-rebuild"]),
                     ("false", "false"),
                 )
+                self.assertEqual(
+                    (status["master-variants"], status["release-variants"]),
+                    ("[]", "[]"),
+                )
                 latest["image"]["linux/arm64"]["config"]["Labels"][
                     "org.opencontainers.image.base.name"
                 ] = "old base"
@@ -675,6 +679,7 @@ class RefreshTests(unittest.TestCase):
                     (status["master-rebuild"], status["release-rebuild"]),
                     ("false", "true"),
                 )
+                self.assertEqual(status["release-variants"], '["standard"]')
                 latest["image"]["linux/arm64"]["config"]["Labels"][
                     "org.opencontainers.image.base.name"
                 ] = BASE_PIN
@@ -690,10 +695,11 @@ class RefreshTests(unittest.TestCase):
                     ("false", "true"),
                 )
                 self.assertEqual(status["release-rebuild"], "true")
+                self.assertEqual(status["release-variants"], '["nonroot"]')
                 latest.clear()
-                self.assertEqual(
-                    image.refresh_status(root, inspect)["release-rebuild"], "true"
-                )
+                status = image.refresh_status(root, inspect)
+                self.assertEqual(status["release-rebuild"], "true")
+                self.assertEqual(status["release-variants"], '["standard","nonroot"]')
 
     def test_promotion_rejects_moved_release_source_or_newer_release(self):
         binary_sha = REVISION
