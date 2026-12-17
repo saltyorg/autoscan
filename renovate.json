@@ -93,13 +93,22 @@
       "automerge": false
     },
     {
-      "description": "Batch CI-only tooling weekly: each merge to master rebuilds, publishes and scans every image",
+      "description": "Batch non-major CI-only tooling updates weekly: each merge to master rebuilds, publishes and scans every image. Majors stay separate manual PRs so they never block the automerged batch",
       "matchPackageNames": [
         "goreleaser/goreleaser",
         "go-task/task",
         "golang.org/x/vuln",
         "rhysd/actionlint",
-        "renovate"
+        "renovate",
+        "ruff",
+        "mypy",
+        "bandit"
+      ],
+      "matchUpdateTypes": [
+        "digest",
+        "pinDigest",
+        "patch",
+        "minor"
       ],
       "groupName": "CI tooling",
       "schedule": [
