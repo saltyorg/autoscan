@@ -7,7 +7,7 @@ import html
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404
 from pathlib import Path
 
 
@@ -40,8 +40,8 @@ def findings(raw: str) -> tuple[list[dict], int]:
             "govulncheck did not return a complete source/symbol scan configuration"
         )
 
-    rows = {}
-    advisory_ids = set()
+    rows: dict[tuple[str, str, str, str], dict] = {}
+    advisory_ids: set[str] = set()
     for message in messages:
         if "finding" not in message:
             continue
@@ -143,7 +143,8 @@ def main(argv: list[str] | None = None, *, runner=subprocess.run) -> int:
     args = parser.parse_args(argv)
     args.output_directory.mkdir(parents=True, exist_ok=True)
     status = 2
-    rows, advisories = [], 0
+    rows: list[dict] = []
+    advisories = 0
     try:
         result = runner(
             ["go", "run", args.tool, "-json", "-scan=symbol", "./..."],

@@ -14,13 +14,21 @@ spec = importlib.util.spec_from_file_location(
     "nonroot_runtime",
     Path(__file__).resolve().parents[1] / "scripts/test-nonroot-image.py",
 )
+if spec is None or spec.loader is None:
+    raise ImportError("cannot load scripts/test-nonroot-image.py")
 runtime = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runtime)
+
+
+class CountingServer(socketserver.TCPServer):
+    requests = 0
 
 
 class ReadinessTests(unittest.TestCase):
     def test_retry_connection_reset_before_server_is_ready(self):
         class StartingServer(socketserver.BaseRequestHandler):
+            server: CountingServer
+
             def handle(self):
                 self.request.recv(4096)
                 self.server.requests += 1
@@ -32,8 +40,7 @@ class ReadinessTests(unittest.TestCase):
                     return
                 self.request.sendall(b"HTTP/1.0 200 OK\r\nContent-Length: 0\r\n\r\n")
 
-        with socketserver.TCPServer(("127.0.0.1", 0), StartingServer) as server:
-            server.requests = 0
+        with CountingServer(("127.0.0.1", 0), StartingServer) as server:
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             try:

@@ -1,6 +1,6 @@
 import io
 import json
-import subprocess
+import subprocess  # nosec B404
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -16,6 +16,10 @@ CONFIG = {
         "scan_mode": "source",
     }
 }
+
+
+# Fake token for the redaction test.
+FAKE_TOKEN = "private-test-token"  # nosec B105
 
 
 def finding(
@@ -55,7 +59,7 @@ class GoVulnerabilityReportingTests(unittest.TestCase):
                     "os.environ",
                     {
                         "GITHUB_STEP_SUMMARY": str(summary),
-                        "GH_TOKEN": "private-test-token",
+                        "GH_TOKEN": FAKE_TOKEN,
                     },
                     clear=True,
                 ),

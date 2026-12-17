@@ -6,37 +6,76 @@ import base64
 import io
 import json
 import os
+import shutil
 import sqlite3
-import subprocess
+import subprocess  # nosec B404
 import tarfile
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from pathlib import Path
 
+# A tmpfs mounted inside the container, not a host temporary path.
+CONTAINER_TMPFS = "/tmp:rw,nosuid,noexec,size=64m"  # nosec B108
+
+
+def require(condition, message):
+    """Fail the acceptance test; unlike assert, this survives python -O."""
+    if not condition:
+        raise AssertionError(message)
+
+
+def docker_command(*args):
+    executable = shutil.which("docker")
+    if executable is None:
+        raise AssertionError("docker CLI is not installed")
+    return [executable, *args]
+
+
+def run_docker(*args, check, **kwargs):
+    command = docker_command(*args)
+    # Every caller passes a fixed Docker CLI argv; no shell is involved.
+    return subprocess.run(command, check=check, **kwargs)  # nosec B603
+
 
 def docker(*args):
-    return subprocess.check_output(["docker", *args], text=True).strip()
+    return run_docker(*args, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def read_member(archive, member):
+    stream = archive.extractfile(member)
+    if stream is None:
+        raise AssertionError(f"{member.name} is not a regular file")
+    with stream:
+        return stream.read()
 
 
 def container_file(container, path):
-    data = subprocess.check_output(["docker", "cp", "-L", f"{container}:{path}", "-"])
+    data = run_docker(
+        "cp", "-L", f"{container}:{path}", "-", capture_output=True, check=True
+    ).stdout
     with tarfile.open(fileobj=io.BytesIO(data)) as archive:
         files = [member for member in archive if member.isfile()]
-        assert len(files) == 1, f"expected one file at {path}"
+        require(len(files) == 1, f"expected one file at {path}")
         member = files[0]
-        return archive.extractfile(member).read(), member.uid, member.gid
+        return read_member(archive, member), member.uid, member.gid
 
 
 def request(url, method="HEAD", authenticated=True):
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme != "http" or parsed.hostname != "127.0.0.1":
+        raise ValueError(f"refusing to request a non-local URL: {url}")
     headers = {}
     if authenticated:
         credentials = base64.b64encode(b"acceptance:temporary-test-password").decode()
         headers["Authorization"] = "Basic " + credentials
     try:
-        with urllib.request.urlopen(
+        # The scheme and host are checked above.
+        # request() only allows http://127.0.0.1 URLs.
+        with urllib.request.urlopen(  # nosec B310
             urllib.request.Request(url, method=method, headers=headers), timeout=2
         ) as response:
             return response.status
@@ -65,7 +104,9 @@ def wait_for_server(container, url):
 
 
 def verify_persisted_scan(container, directory):
-    data = subprocess.check_output(["docker", "cp", f"{container}:/config/.", "-"])
+    data = run_docker(
+        "cp", f"{container}:/config/.", "-", capture_output=True, check=True
+    ).stdout
     with tarfile.open(fileobj=io.BytesIO(data)) as archive:
         for member in archive:
             name = Path(member.name).name
@@ -75,12 +116,12 @@ def verify_persisted_scan(container, directory):
                 "autoscan.db-wal",
                 "autoscan.db-shm",
             }:
-                (directory / name).write_bytes(archive.extractfile(member).read())
+                (directory / name).write_bytes(read_member(archive, member))
     with sqlite3.connect(directory / "autoscan.db") as database:
         count = database.execute(
             "SELECT count(*) FROM scan WHERE folder = ?", ("/media/acceptance",)
         ).fetchone()[0]
-        assert count == 1, "accepted scan was not persisted"
+        require(count == 1, "accepted scan was not persisted")
 
 
 def test_image(image, platform, short_sha, numeric_user):
@@ -103,7 +144,7 @@ def test_image(image, platform, short_sha, numeric_user):
             platform,
             "--read-only",
             "--tmpfs",
-            "/tmp:rw,nosuid,noexec,size=64m",
+            CONTAINER_TMPFS,
             "--publish",
             "127.0.0.1::3030",
         ]
@@ -134,55 +175,76 @@ def test_image(image, platform, short_sha, numeric_user):
             wait_for_server(container, url)
 
             version = docker("exec", container, "/app/autoscan/autoscan", "--version")
-            assert short_sha + "@" in version, f"wrong binary: {version}"
+            require(short_sha + "@" in version, f"wrong binary: {version}")
             processes = docker(
                 "top", container, "-eo", "pid,uid,gid,args"
             ).splitlines()[1:]
-            assert processes and all(
-                line.split()[1:3] == [str(uid), str(gid)] for line in processes
-            ), processes
-            assert request(url, authenticated=False) == 401
-            assert request(url + "?dir=%2Fmedia%2Facceptance", method="POST") == 200
+            require(
+                processes
+                and all(
+                    line.split()[1:3] == [str(uid), str(gid)] for line in processes
+                ),
+                processes,
+            )
+            require(
+                request(url, authenticated=False) == 401,
+                "unauthenticated request was not rejected",
+            )
+            require(
+                request(url + "?dir=%2Fmedia%2Facceptance", method="POST") == 200,
+                "authenticated scan request was not accepted",
+            )
             for name in ("autoscan.db", "activity.log"):
                 data, owner, group = container_file(container, "/config/" + name)
-                assert data and (owner, group) == (uid, gid), (
-                    f"incorrect {name} ownership"
+                require(
+                    data and (owner, group) == (uid, gid), f"incorrect {name} ownership"
                 )
             if numeric_user:
-                assert any(mounted.glob("activity-*.log")), (
-                    "existing log did not rotate"
+                require(
+                    any(mounted.glob("activity-*.log")), "existing log did not rotate"
                 )
             else:
                 certificates, _, _ = container_file(
                     container, "/etc/ssl/certs/ca-certificates.crt"
                 )
-                assert b"BEGIN CERTIFICATE" in certificates, "CA trust store is missing"
+                require(
+                    b"BEGIN CERTIFICATE" in certificates, "CA trust store is missing"
+                )
                 zone, _, _ = container_file(
                     container, "/usr/share/zoneinfo/Europe/Copenhagen"
                 )
-                assert zone.startswith(b"TZif"), "timezone data is missing"
-                shell = subprocess.run(
-                    ["docker", "exec", container, "/bin/sh", "-c", "true"],
+                require(zone.startswith(b"TZif"), "timezone data is missing")
+                shell = run_docker(
+                    "exec",
+                    container,
+                    "/bin/sh",
+                    "-c",
+                    "true",
                     capture_output=True,
                     check=False,
                 )
-                assert shell.returncode != 0, (
-                    "nonroot image unexpectedly contains a shell"
+                require(
+                    shell.returncode != 0, "nonroot image unexpectedly contains a shell"
                 )
             docker("stop", "--time", "10", container)
-            assert (
-                docker("inspect", "--format", "{{.State.ExitCode}}", container) == "143"
-            ), "unexpected SIGTERM exit"
+            require(
+                docker("inspect", "--format", "{{.State.ExitCode}}", container)
+                == "143",
+                "unexpected SIGTERM exit",
+            )
             verify_persisted_scan(container, directory)
             print(
                 f"Passed {platform}, UID/GID {uid}:{gid}, read-only root, persisted scan: {version}"
             )
         except Exception:
-            subprocess.run(["docker", "logs", container], check=False)
+            run_docker("logs", container, check=False)
             raise
         finally:
-            subprocess.run(
-                ["docker", "rm", "--force", "--volumes", container],
+            run_docker(
+                "rm",
+                "--force",
+                "--volumes",
+                container,
                 capture_output=True,
                 check=False,
             )
@@ -199,9 +261,15 @@ def main():
         docker("image", "inspect", "--format", "{{json .}}", args.image)
     )
     expected = {"x86_64": "amd64", "aarch64": "arm64", "armv7l": "arm"}[args.arch]
-    assert metadata["Architecture"] == expected
+    require(
+        metadata["Architecture"] == expected,
+        f"image architecture is {metadata['Architecture']}, expected {expected}",
+    )
     if expected == "arm":
-        assert metadata["Variant"] == "v7"
+        require(
+            metadata["Variant"] == "v7",
+            f"image variant is {metadata.get('Variant')}, expected v7",
+        )
     for numeric_user in (False, True):
         test_image(args.image, args.platform, args.short_sha, numeric_user)
 
