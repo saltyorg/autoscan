@@ -38,6 +38,7 @@ concurrency:
 jobs:
   prepare:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       binary-sha: ${{ steps.inputs.outputs.binary-sha }}
       short-sha: ${{ steps.inputs.outputs.short-sha }}
@@ -68,10 +69,12 @@ jobs:
           name: docker-binaries-release-${{ inputs.variant }}
           path: dist/docker/
           if-no-files-found: error
+          retention-days: 7
 
   test-image:
     needs: prepare
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -98,6 +101,7 @@ jobs:
           RECIPE: ${{ inputs.recipe }}
         run: chmod +x "docker/$RECIPE/binaries/"*/autoscan
       - uses: docker/setup-qemu-action@v4
+        if: matrix.platform != 'linux/amd64'
       - uses: docker/setup-buildx-action@v4
       - name: Build candidate
         uses: docker/build-push-action@v7
@@ -109,6 +113,8 @@ jobs:
           pull: true
           tags: local/autoscan:${{ matrix.slug }}
           labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.licenses=MIT
             org.opencontainers.image.revision=${{ inputs.source-sha }}
             org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
             io.autoscan.binary.revision=${{ needs.prepare.outputs.binary-sha }}
@@ -176,6 +182,7 @@ jobs:
     needs: [prepare, test-image]
     if: needs.prepare.outputs.tags != '[]'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     outputs:
       published: ${{ steps.promotion.outputs.published }}
     env:
@@ -215,10 +222,12 @@ jobs:
           context: docker/${{ inputs.recipe }}
           file: docker/${{ inputs.recipe }}/${{ inputs.variant == 'nonroot' && 'Dockerfile.nonroot' || 'Dockerfile' }}
           platforms: linux/amd64,linux/arm64,linux/arm/v7
-          push: true
+          # Push the candidate untagged; promotion tags the verified digest.
+          outputs: type=image,name=docker.io/saltydk/autoscan,push-by-digest=true,name-canonical=true,push=true
           sbom: true
-          tags: saltydk/autoscan:sha-${{ inputs.source-sha }}-${{ inputs.recipe }}-${{ inputs.variant }}-${{ github.run_id }}-${{ github.run_attempt }}
           labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.licenses=MIT
             org.opencontainers.image.revision=${{ inputs.source-sha }}
             org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
             io.autoscan.binary.revision=${{ needs.prepare.outputs.binary-sha }}
@@ -253,6 +262,7 @@ jobs:
     if: always()
     needs: [prepare, test-image, publish-image]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
         with:

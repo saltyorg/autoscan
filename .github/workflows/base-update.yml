@@ -15,12 +15,14 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: write
     outputs:
       source-sha: ${{ steps.source.outputs.source-sha }}
       master-rebuild: ${{ steps.source.outputs.master-rebuild }}
       release-rebuild: ${{ steps.source.outputs.release-rebuild }}
+      release-variants: ${{ steps.source.outputs.release-variants }}
       release-tag: ${{ steps.source.outputs.release-tag }}
     steps:
       - uses: actions/checkout@v7
@@ -28,18 +30,7 @@ jobs:
           ref: master
           fetch-depth: 0
       - uses: docker/setup-buildx-action@v4
-      - name: Run unit tests with warnings as errors
-        env:
-          PYTHONWARNINGS: error
-          PYTHONDEVMODE: '1'
-        run: |
-          set -o pipefail
-          python3 -W error -X dev -m unittest discover -s tests -v 2>&1 | tee "$RUNNER_TEMP/unittest.log"
-          # Leaks found during garbage collection are reported, not raised.
-          if grep -nE 'Exception ignored|[A-Za-z]+Warning: ' "$RUNNER_TEMP/unittest.log"; then
-            echo "::error::Python reported warnings or unraisable exceptions"
-            exit 1
-          fi
+      - uses: ./.github/actions/python-tests
       - name: Resolve and verify standard base
         id: standard
         run: |
@@ -85,11 +76,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [standard, nonroot]
-    permissions:
-      contents: read
-      security-events: write
-      issues: write
+        # Only the variants whose published latest image is stale.
+        variant: ${{ fromJSON(needs.update.outputs.release-variants) }}
     uses: ./.github/workflows/docker.yml
     with:
       recipe: release
@@ -101,10 +89,11 @@ jobs:
 
   # One scan of every published tag per run, after all variants have published.
   # Scanning inside docker.yml ran the same twelve-target scan once per variant
-  # and took the shared publication lock twice.
+  # and took the shared publication lock twice. A master build that failed
+  # before building its binaries published nothing, so it needs no scan.
   published-security:
     needs: [update, master, latest]
-    if: ${{ !cancelled() && (needs.master.result != 'skipped' || needs.latest.result != 'skipped') }}
+    if: ${{ !cancelled() && (needs.master.outputs.binaries-built == 'true' || needs.latest.result != 'skipped') }}
     permissions:
       contents: read
       security-events: write

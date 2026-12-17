@@ -23,10 +23,11 @@ concurrency:
 jobs:
   prepare:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       matrix: ${{ steps.snapshot.outputs.matrix }}
     steps:
-      - uses: docker/setup-buildx-action@v4.4.1
+      - uses: docker/setup-buildx-action@v4
       - id: snapshot
         uses: saltyorg/github-actions/container-snapshot@v1.5.4
         with:
@@ -40,6 +41,7 @@ jobs:
   scan:
     needs: prepare
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
@@ -66,12 +68,13 @@ jobs:
     if: ${{ !cancelled() && needs.prepare.result == 'success' }}
     needs: [prepare, scan]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       issues: write
       security-events: write
     steps:
-      - uses: docker/setup-buildx-action@v4.4.1
+      - uses: docker/setup-buildx-action@v4
       - uses: actions/download-artifact@v8
         with:
           name: autoscan-security-${{ inputs.artifact-prefix || 'published' }}-snapshot
@@ -89,7 +92,8 @@ jobs:
           reports-directory: security-reports
           expected-targets: snapshot/expected-targets.json
           scope: published-images
-          dry-run: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+          # Release tags publish the same tags the default branch reports on.
+          dry-run: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) && !startsWith(github.ref, 'refs/tags/v') }}
       - name: Retain aggregate reporting outcomes
         if: always()
         uses: actions/upload-artifact@v7

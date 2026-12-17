@@ -14,6 +14,7 @@ concurrency:
 jobs:
   binary:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     outputs:
       source-sha: ${{ steps.source.outputs.sha }}
     steps:
@@ -26,22 +27,13 @@ jobs:
         id: source
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@v4
-      - name: Run unit tests with warnings as errors
-        env:
-          PYTHONWARNINGS: error
-          PYTHONDEVMODE: '1'
-        run: |
-          set -o pipefail
-          python3 -W error -X dev -m unittest discover -s tests -v 2>&1 | tee "$RUNNER_TEMP/unittest.log"
-          # Leaks found during garbage collection are reported, not raised.
-          if grep -nE 'Exception ignored|[A-Za-z]+Warning: ' "$RUNNER_TEMP/unittest.log"; then
-            echo "::error::Python reported warnings or unraisable exceptions"
-            exit 1
-          fi
+      - uses: ./.github/actions/python-tests
       - name: Check image tooling and bases
         run: |
           python3 scripts/image.py --recipe master base verify
           python3 scripts/image.py --recipe release base verify
+          python3 scripts/image.py --recipe master --variant nonroot base verify
+          python3 scripts/image.py --recipe release --variant nonroot base verify
           shellcheck scripts/test-image.sh
           shellcheck -s sh docker/master/run docker/release/run
       - name: Check workflows
@@ -73,10 +65,6 @@ jobs:
       fail-fast: false
       matrix:
         variant: [standard, nonroot]
-    permissions:
-      contents: read
-      security-events: write
-      issues: write
     uses: ./.github/workflows/docker.yml
     with:
       recipe: release
