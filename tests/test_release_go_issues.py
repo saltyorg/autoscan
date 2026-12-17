@@ -4,6 +4,7 @@ import json
 import tempfile
 import unittest
 import urllib.error
+from contextlib import redirect_stderr, redirect_stdout
 from email.message import Message
 from pathlib import Path
 
@@ -83,17 +84,23 @@ class ReleaseGoIssueTests(unittest.TestCase):
     def run_release(
         self, store, rows, release="v1.4.7", *, dry_run="false", complete=True
     ):
-        return rgi.main(
-            [
-                "--report-directory",
-                str(self.scan(rows, complete=complete)),
-                "--release-tag",
-                release,
-                "--dry-run",
-                dry_run,
-            ],
-            store=store,
-        )
+        # Capture the summary and ::error:: lines so CI logs don't turn them
+        # into workflow annotations.
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with redirect_stdout(stdout), redirect_stderr(stderr):
+            code = rgi.main(
+                [
+                    "--report-directory",
+                    str(self.scan(rows, complete=complete)),
+                    "--release-tag",
+                    release,
+                    "--dry-run",
+                    dry_run,
+                ],
+                store=store,
+            )
+        self.stdout, self.stderr = stdout.getvalue(), stderr.getvalue()
+        return code
 
     def test_reachable_release_advisory_opens_one_issue_and_repeat_runs_are_quiet(self):
         store = FakeStore()
@@ -164,6 +171,7 @@ class ReleaseGoIssueTests(unittest.TestCase):
         store = FakeStore()
         self.assertEqual(self.run_release(store, [ROW], complete=False), 2)
         self.assertEqual(self.run_release(store, [ROW], "main"), 2)
+        self.assertIn("release tag must be a published semantic version", self.stderr)
         self.assertEqual(store.writes, [])
 
     def test_dry_run_plans_without_writing(self):
