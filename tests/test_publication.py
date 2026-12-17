@@ -219,7 +219,7 @@ class PublicationWorkflowTests(unittest.TestCase):
                 content = (root / ".github" / "workflows" / name).read_text()
                 acceptance = content.split("  acceptance:\n", 1)[1]
                 self.assertLess(
-                    acceptance.index("uses: actions/checkout@v7"),
+                    acceptance.index("uses: actions/checkout@"),
                     acceptance.index("python3 -m scripts.publication"),
                 )
 

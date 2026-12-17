@@ -822,6 +822,9 @@ recipe differences are preserved. `--recipe master base verify` and
 `--recipe release base verify` check each committed pin, so historical builds do
 not require the base to remain `latest`.
 The base updater owns this pin; Renovate manages other supported dependencies.
+Third-party workflow actions and step images are pinned to commits and digests,
+with the release noted beside each pin; Renovate batches their non-major updates
+weekly. Shared `saltyorg/github-actions` actions stay on published version tags.
 Use `python3 scripts/image.py --variant nonroot base update` and
 `python3 scripts/image.py --recipe master --variant nonroot base verify` for the
 distroless pins. Its validation checks the required architecture subset and

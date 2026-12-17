@@ -5,7 +5,8 @@
   "extends": [
     "config:recommended",
     ":semanticCommits",
-    ":ignoreUnstable"
+    ":ignoreUnstable",
+    "helpers:pinGitHubActionDigestsToSemver"
   ],
   "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
@@ -116,6 +117,35 @@
       ]
     },
     {
+      "description": "Pin container images run as workflow steps (docker://) by digest, like the third-party actions",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDatasources": [
+        "docker"
+      ],
+      "pinDigests": true
+    },
+    {
+      "description": "Batch non-major third-party action and workflow image updates, including digest pins, into the weekly CI tooling group; majors stay separate manual PRs",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchPackageNames": [
+        "!saltyorg/github-actions"
+      ],
+      "matchUpdateTypes": [
+        "digest",
+        "pinDigest",
+        "patch",
+        "minor"
+      ],
+      "groupName": "CI tooling",
+      "schedule": [
+        "* 0-5 * * 1"
+      ]
+    },
+    {
       "description": "Use published tags for shared container security actions; PR checks skip the published-image report, so review these manually",
       "matchManagers": [
         "github-actions"
@@ -148,7 +178,7 @@
         "/^\\.github/actions/prepare-go/action\\.yml$/"
       ],
       "matchStrings": [
-        "uses: arduino/setup-task@\\S+\\s+with:\\s+version: (?<currentValue>\\d+\\.\\d+\\.\\d+)"
+        "uses: arduino/setup-task@\\S+[^\\n]*\\s+with:\\s+version: (?<currentValue>\\d+\\.\\d+\\.\\d+)"
       ],
       "depNameTemplate": "go-task/task",
       "datasourceTemplate": "github-releases",

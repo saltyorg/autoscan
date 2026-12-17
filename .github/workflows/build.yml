@@ -45,10 +45,10 @@ jobs:
           - '3.10'
           - '3.15'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.source-sha || github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
       - name: Record Python version
@@ -61,7 +61,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.source-sha || github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
@@ -87,14 +87,14 @@ jobs:
       source-sha: ${{ steps.source.outputs.sha }}
       binaries-built: ${{ steps.binaries.outputs.built }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           ref: ${{ inputs.source-sha || github.event.pull_request.head.sha || github.sha }}
       - name: Record source
         id: source
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: ./.github/actions/python-tests
       - name: Check image tooling and base
         run: |
@@ -103,13 +103,11 @@ jobs:
           shellcheck scripts/test-image.sh
           shellcheck -s sh docker/master/run docker/release/run
       - name: Check workflows
-        uses: docker://rhysd/actionlint:1.7.12
+        uses: docker://rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
         with:
-          # actionlint 1.7.12 predates create-github-app-token's client-id input (app-id is deprecated).
+          # actionlint 1.7.12 does not know the concurrency queue key.
           args: >-
             -ignore "unexpected key .queue. for .concurrency. section"
-            -ignore "input .client-id. is not defined in action .actions/create-github-app-token@v3."
-            -ignore "missing input .app-id. which is required by action .actions/create-github-app-token@v3."
       - uses: ./.github/actions/prepare-go
       - name: Build snapshot
         run: task snapshot
@@ -118,18 +116,18 @@ jobs:
         run: |
           python3 scripts/image.py stage
           echo "built=true" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: docker-binaries-master
           path: dist/docker/
           if-no-files-found: error
           retention-days: 7
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: build_linux
           path: dist/*linux*
           retention-days: 7
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: build_darwin
           path: dist/*darwin*
@@ -170,7 +168,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.build.outputs.source-sha || inputs.source-sha || github.event.pull_request.head.sha || github.sha }}
       - name: Require binary and image checks

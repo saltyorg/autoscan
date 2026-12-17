@@ -25,11 +25,11 @@ jobs:
       release-variants: ${{ steps.source.outputs.release-variants }}
       release-tag: ${{ steps.source.outputs.release-tag }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: master
           fetch-depth: 0
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: ./.github/actions/python-tests
       - name: Resolve and verify standard base
         id: standard

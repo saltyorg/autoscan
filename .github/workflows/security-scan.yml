@@ -27,12 +27,12 @@ jobs:
     outputs:
       matrix: ${{ steps.snapshot.outputs.matrix }}
     steps:
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - id: snapshot
         uses: saltyorg/github-actions/container-snapshot@v1.5.4
         with:
           targets: '[{"name":"latest","platform":"linux/amd64","image":"saltydk/autoscan:latest"},{"name":"latest","platform":"linux/arm64","image":"saltydk/autoscan:latest"},{"name":"latest","platform":"linux/arm/v7","image":"saltydk/autoscan:latest"},{"name":"master","platform":"linux/amd64","image":"saltydk/autoscan:master"},{"name":"master","platform":"linux/arm64","image":"saltydk/autoscan:master"},{"name":"master","platform":"linux/arm/v7","image":"saltydk/autoscan:master"},{"name":"latest-nonroot","platform":"linux/amd64","image":"saltydk/autoscan:latest-nonroot"},{"name":"latest-nonroot","platform":"linux/arm64","image":"saltydk/autoscan:latest-nonroot"},{"name":"latest-nonroot","platform":"linux/arm/v7","image":"saltydk/autoscan:latest-nonroot"},{"name":"master-nonroot","platform":"linux/amd64","image":"saltydk/autoscan:master-nonroot"},{"name":"master-nonroot","platform":"linux/arm64","image":"saltydk/autoscan:master-nonroot"},{"name":"master-nonroot","platform":"linux/arm/v7","image":"saltydk/autoscan:master-nonroot"}]'
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: autoscan-security-${{ inputs.artifact-prefix || 'published' }}-snapshot
           path: ${{ steps.snapshot.outputs.expected-targets }}
@@ -59,7 +59,7 @@ jobs:
           dockerhub-password: ${{ secrets.DOCKER_PASSWORD }}
       - name: Retain complete or incomplete scan evidence
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: autoscan-security-${{ inputs.artifact-prefix || 'published' }}-published-${{ matrix.name }}-${{ matrix.slug }}
           path: security/${{ matrix.name }}-${{ matrix.slug }}
@@ -76,14 +76,14 @@ jobs:
       issues: write
       security-events: write
     steps:
-      - uses: docker/setup-buildx-action@v4
-      - uses: actions/download-artifact@v8
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: autoscan-security-${{ inputs.artifact-prefix || 'published' }}-snapshot
           path: snapshot
       - name: Download per-target reports
         continue-on-error: true
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: autoscan-security-${{ inputs.artifact-prefix || 'published' }}-published-*
           path: security-reports
@@ -98,7 +98,7 @@ jobs:
           dry-run: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) && !startsWith(github.ref, 'refs/tags/v') }}
       - name: Retain aggregate reporting outcomes
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: autoscan-security-${{ inputs.artifact-prefix || 'published' }}-report
           path: container-security-report.json
