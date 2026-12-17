@@ -72,18 +72,7 @@ jobs:
             exit 1
           fi
 
-      - name: Run unit tests with warnings as errors
-        env:
-          PYTHONWARNINGS: error
-          PYTHONDEVMODE: '1'
-        run: |
-          set -o pipefail
-          python3 -W error -X dev -m unittest discover -s tests -v 2>&1 | tee "$RUNNER_TEMP/unittest.log"
-          # Leaks found during garbage collection are reported, not raised.
-          if grep -nE 'Exception ignored|[A-Za-z]+Warning: ' "$RUNNER_TEMP/unittest.log"; then
-            echo "::error::Python reported warnings or unraisable exceptions"
-            exit 1
-          fi
+      - uses: ./.github/actions/python-tests
 
       - name: Compile Python scripts with warnings as errors
         run: python3 -W error -X dev -m compileall -q -f scripts tests

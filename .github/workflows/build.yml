@@ -57,6 +57,29 @@ jobs:
       - name: Compile Python scripts with warnings as errors
         run: python3 -W error -X dev -m compileall -q -f scripts tests
 
+  python-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.source-sha || github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Install pinned Python checkers
+        run: |
+          python3 -m venv "$RUNNER_TEMP/python-lint"
+          "$RUNNER_TEMP/python-lint/bin/pip" install --quiet --disable-pip-version-check -r .github/requirements-lint.txt
+          echo "$RUNNER_TEMP/python-lint/bin" >> "$GITHUB_PATH"
+      - name: Lint Python
+        run: ruff check scripts tests
+      - name: Check Python formatting
+        run: ruff format --check scripts tests
+      # Type-check against the oldest supported Python (see python-bounds).
+      - name: Type-check Python
+        run: mypy --check-untyped-defs --explicit-package-bases --python-version 3.10 scripts tests
+      - name: Scan Python for security issues
+        run: bandit -q -r scripts tests
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -105,10 +128,12 @@ jobs:
         with:
           name: build_linux
           path: dist/*linux*
+          retention-days: 7
       - uses: actions/upload-artifact@v7
         with:
           name: build_darwin
           path: dist/*darwin*
+          retention-days: 7
 
   image:
     needs: build

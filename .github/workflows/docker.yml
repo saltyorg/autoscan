@@ -152,6 +152,7 @@ jobs:
           name: autoscan-security-candidate-autoscan-${{ inputs.recipe }}-${{ inputs.variant }}-${{ matrix.slug }}
           path: security/${{ inputs.recipe }}-${{ inputs.variant }}-${{ matrix.slug }}
           if-no-files-found: warn
+          retention-days: 30
 
       - name: Report candidate outcomes
         if: always()
@@ -173,6 +174,7 @@ jobs:
           name: candidate-${{ inputs.recipe }}-${{ inputs.variant }}-${{ matrix.slug }}
           path: candidate.json
           if-no-files-found: error
+          retention-days: 30
 
   publish-image:
     concurrency:
@@ -257,6 +259,7 @@ jobs:
             publication-attempts.txt
             published.txt
           if-no-files-found: warn
+          retention-days: 30
 
   acceptance:
     if: always()

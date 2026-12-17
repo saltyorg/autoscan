@@ -835,10 +835,12 @@ requests. SARIF reports and explicit per-platform outcomes are retained as
 artifacts. Pull requests do not publish images.
 
 `build.yml` builds development binaries and calls `docker.yml` to test the master
-recipe on every branch push and pull request. Standard and nonroot variants have
-independent acceptance and publication jobs, so a failing experimental variant
-does not prevent the standard image from publishing. Master commits publish
-`master` and `master-nonroot`; other branches and pull requests only test images.
+recipe on every push to `master` and every pull request. Standard and nonroot
+variants have independent acceptance and publication jobs, so a failing
+experimental variant does not prevent the standard image from publishing. Master
+commits publish `master` and `master-nonroot`; pull requests only test images.
+Pushes, schedules and base updates share one publication queue; each pull
+request has its own.
 
 `release.yml` publishes GoReleaser binaries for version tags, then calls the same
 Docker workflow with the release recipe. Before any binary or image publication,
@@ -859,16 +861,18 @@ and `latest`, plus their `-nonroot` counterparts. Base refreshes retain those sa
 release binaries and publish `latest`/`latest-nonroot`, alongside the independently
 rebuilt development images.
 
-After all candidates pass, CI publishes a unique source/run-tagged candidate with
-an SBOM, verifies its platform identities and attestations, and promotes that
-same manifest. Image labels record both the recipe commit and the binary commit.
+After all candidates pass, CI pushes the candidate untagged, by digest, with an
+SBOM, verifies its platform identities and attestations, and promotes that same
+manifest digest to the published tags. Image labels record both the recipe commit and the binary commit.
 A moved source ref or a newer application release prevents stale promotion.
 
 The base updater checks both base variants in both recipes every six hours.
 The daily security workflow scans all four published floating tags. The updater
 checks each image independently and retries
-pending publication even when the base pins are unchanged. Unrelated development
-commits do not trigger a `latest` refresh.
+pending publication even when the base pins are unchanged. It rebuilds only the
+`latest` variants whose published image is stale, and skips the published-image
+scan when nothing could have been published. Unrelated development commits do not
+trigger a `latest` refresh.
 
 The shared Alpine base refreshes its packages every six hours. Autoscan adopts
 its verified published digest on a subsequent base-update check. Autoscan installs

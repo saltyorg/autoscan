@@ -78,3 +78,4 @@ jobs:
           name: release-go-vulnerabilities-${{ github.run_attempt }}
           path: ${{ runner.temp }}/release-go-vulnerabilities/
           if-no-files-found: warn
+          retention-days: 30

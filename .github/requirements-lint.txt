@@ -1,0 +1,4 @@
+# Python checkers CI runs on scripts/ and tests/; Renovate keeps these pins current.
+bandit==1.9.4
+mypy==2.5.0
+ruff==0.17.7

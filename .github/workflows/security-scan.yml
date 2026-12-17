@@ -37,6 +37,7 @@ jobs:
           name: autoscan-security-${{ inputs.artifact-prefix || 'published' }}-snapshot
           path: ${{ steps.snapshot.outputs.expected-targets }}
           if-no-files-found: error
+          retention-days: 7
 
   scan:
     needs: prepare
@@ -63,6 +64,7 @@ jobs:
           name: autoscan-security-${{ inputs.artifact-prefix || 'published' }}-published-${{ matrix.name }}-${{ matrix.slug }}
           path: security/${{ matrix.name }}-${{ matrix.slug }}
           if-no-files-found: warn
+          retention-days: 30
 
   report:
     if: ${{ !cancelled() && needs.prepare.result == 'success' }}
@@ -101,3 +103,4 @@ jobs:
           name: autoscan-security-${{ inputs.artifact-prefix || 'published' }}-report
           path: container-security-report.json
           if-no-files-found: warn
+          retention-days: 30

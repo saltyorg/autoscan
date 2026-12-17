@@ -43,3 +43,4 @@ runs:
         name: go-vulnerabilities-${{ github.job }}-${{ github.run_attempt }}
         path: ${{ runner.temp }}/go-vulnerabilities/
         if-no-files-found: warn
+        retention-days: 30
