@@ -688,8 +688,10 @@ def refresh_status(root: Path, inspector: Inspector = inspect_image) -> dict[str
             if not current:
                 stale.append(variant)
         result[f"{recipe}-rebuild"] = str(bool(stale)).lower()
-        # Workflow matrices rebuild only the variants whose published image is stale.
-        result[f"{recipe}-variants"] = json.dumps(stale, separators=(",", ":"))
+        if recipe == "release":
+            # The base updater rebuilds only the latest variants that are stale.
+            # Master always rebuilds both: each base update is a new commit.
+            result["release-variants"] = json.dumps(stale, separators=(",", ":"))
     return result
 
 

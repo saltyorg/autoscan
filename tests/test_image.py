@@ -667,10 +667,8 @@ class RefreshTests(unittest.TestCase):
                     (status["master-rebuild"], status["release-rebuild"]),
                     ("false", "false"),
                 )
-                self.assertEqual(
-                    (status["master-variants"], status["release-variants"]),
-                    ("[]", "[]"),
-                )
+                self.assertEqual(status["release-variants"], "[]")
+                self.assertNotIn("master-variants", status)
                 latest["image"]["linux/arm64"]["config"]["Labels"][
                     "org.opencontainers.image.base.name"
                 ] = "old base"
