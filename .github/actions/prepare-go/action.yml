@@ -10,10 +10,10 @@ runs:
     - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
       with:
         install-only: true
-        version: v2.20.5
+        version: v2.20.6
     - uses: arduino/setup-task@c0bc642852239c2689f73f4ea6459c29405f3c52 # v3.0.0
       with:
-        version: 3.54.0
+        version: 3.55.0
     - name: Check Go module files
       shell: bash
       run: go mod tidy -diff
@@ -34,7 +34,7 @@ runs:
       shell: bash
       run: >-
         python3 scripts/go_vulnerabilities.py
-        --tool golang.org/x/vuln/cmd/govulncheck@v1.10.0
+        --tool golang.org/x/vuln/cmd/govulncheck@v1.11.0
         --output-directory "$RUNNER_TEMP/go-vulnerabilities"
     - name: Retain Go vulnerability report
       if: ${{ always() && steps.govulncheck.outcome != 'skipped' }}
