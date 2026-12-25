@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - id: snapshot
-        uses: saltyorg/github-actions/container-snapshot@v1.5.4
+        uses: saltyorg/github-actions/container-snapshot@v1.6.0
         with:
           targets: '[{"name":"latest","platform":"linux/amd64","image":"saltydk/autoscan:latest"},{"name":"latest","platform":"linux/arm64","image":"saltydk/autoscan:latest"},{"name":"latest","platform":"linux/arm/v7","image":"saltydk/autoscan:latest"},{"name":"master","platform":"linux/amd64","image":"saltydk/autoscan:master"},{"name":"master","platform":"linux/arm64","image":"saltydk/autoscan:master"},{"name":"master","platform":"linux/arm/v7","image":"saltydk/autoscan:master"},{"name":"latest-nonroot","platform":"linux/amd64","image":"saltydk/autoscan:latest-nonroot"},{"name":"latest-nonroot","platform":"linux/arm64","image":"saltydk/autoscan:latest-nonroot"},{"name":"latest-nonroot","platform":"linux/arm/v7","image":"saltydk/autoscan:latest-nonroot"},{"name":"master-nonroot","platform":"linux/amd64","image":"saltydk/autoscan:master-nonroot"},{"name":"master-nonroot","platform":"linux/arm64","image":"saltydk/autoscan:master-nonroot"},{"name":"master-nonroot","platform":"linux/arm/v7","image":"saltydk/autoscan:master-nonroot"}]'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -48,7 +48,7 @@ jobs:
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     steps:
       - name: Scan published image
-        uses: saltyorg/github-actions/container-scan@v1.5.4
+        uses: saltyorg/github-actions/container-scan@v1.6.0
         with:
           image: ${{ matrix.image }}
           name: ${{ matrix.name }}
@@ -89,7 +89,7 @@ jobs:
           path: security-reports
           merge-multiple: false
       - name: Report current published vulnerabilities
-        uses: saltyorg/github-actions/container-report@v1.5.4
+        uses: saltyorg/github-actions/container-report@v1.6.0
         with:
           reports-directory: security-reports
           expected-targets: snapshot/expected-targets.json
